@@ -1,8 +1,8 @@
 # Access Tracker — Sonrisas de Cristal
 
-App Android (Kotlin + Jetpack Compose) para el control de asistencia del personal de las estancias. Este repositorio contiene el **prototipo de interfaz**: todas las pantallas y su navegación, sin backend.
+App Android (Kotlin + Jetpack Compose) para el control de asistencia del personal de las estancias: checar entrada y salida con GPS, horario, asistencias, avisos y, para responsables y dirección, gestión de personal.
 
-> ⚠️ **El login y todos los datos son simulados.** No hay servidor, base de datos, autenticación real, GPS ni notificaciones reales. Los nombres, horarios, asistencias, avisos y estadísticas que se ven son datos de ejemplo fijos en el código.
+> ✅ **La app ya está conectada a la API real** (`sonrisas_cristal_api`) a través de un **túnel HTTPS de Cloudflare**. Los datos y los usuarios ya están almacenados en la base de datos (PostgreSQL), así que el login, las checadas, los horarios, las asistencias y los avisos son reales. La app nunca habla con la base directamente: solo con la API.
 
 ## Requisitos
 
@@ -28,34 +28,26 @@ gradlew.bat installDebug
 ```
 Requiere un emulador iniciado o dispositivo conectado (`adb devices`).
 
-## Login y usuarios de prueba
+## Conexión con la API
 
-El login **no valida la contraseña** ni consulta ningún servicio: cualquier contraseña es aceptada. El **perfil** se decide únicamente por el texto de la **Clave**:
+La URL de la API se define en `app/build.gradle.kts` (`BuildConfig.API_BASE_URL`) y se puede cambiar con la propiedad Gradle `apiBaseUrl`:
 
-| Perfil | La clave debe contener | Ejemplo de clave | Contraseña |
-|---|---|---|---|
-| Responsable | `sofia`, `asist` o `resp` | `sofia.martinez` | cualquiera |
-| Dirección | `dir` | `direccion` | cualquiera |
-| Empleada/o | cualquier otra | `ana.torres` (valor por defecto) | cualquiera (por defecto `1234567890`) |
+- **Release:** URL HTTPS del túnel de Cloudflare (`-PapiBaseUrl=https://...`). Release **exige HTTPS**.
+- **Debug:** `http://10.0.2.2:8000` (emulador → PC) por defecto, o la que indique `apiBaseUrl` (por ejemplo la IP de la PC en el wifi para un teléfono físico, o también la URL del túnel). El HTTP en claro solo se permite en debug.
 
-La pantalla de login ya viene prellenada con `ana.torres` / `1234567890` (perfil Empleada/o).
+## Login y usuarios
 
-Flujo tras iniciar sesión: **Cambio de contraseña inicial → Permisos (ubicación y notificaciones) → pantalla principal del perfil**. Ambos pasos son solo visuales.
+El login **valida usuario y contraseña contra la API** (`POST /login`) y el **perfil** lo determina el rol que devuelve el servidor:
 
-## Menú de pantallas (índice demo)
+| Rol de la API | Perfil en la app |
+|---|---|
+| `employee` | Empleada/o |
+| `manager` | Responsable |
+| `director` | Dirección |
 
-Para revisar **todas las pantallas** sin recorrer cada flujo, en la pantalla de inicio de sesión toca el enlace subrayado al final:
+Los usuarios ya están almacenados en la base de datos. Cuentas de ejemplo del seed (contraseña `Cristal2026`): `ana.torres` (empleada), `marisol.garcia` (responsable de Cumbres) y `direccion` (dirección). La sesión dura 60 minutos; después hay que volver a iniciar sesión.
 
-**"Ver índice de pantallas (demo)"**
-
-Abre un índice agrupado por sección que lleva directo a cada pantalla:
-
-- **Comunes:** inicio de sesión, cambio de contraseña, permisos, sesión expirada, aviso sin conexión, exportar.
-- **Empleada/o:** checar (fuera / dentro / sin internet), mis asistencias, mi horario, avisos (bandeja y detalle).
-- **Responsable:** inicio, asistencia del día, horarios y turnos, personal, registro por turno, ausencias/incidencias, alta y baja de personal, avisos, menú, salas y mínimos, bitácora.
-- **Dirección:** resumen, estadísticas, bitácora por estancia.
-
-El índice se define en `app/src/main/java/com/example/access_tracker/navigation/IndicePantallas.kt` y las rutas en `navigation/ScreenNames.kt` y `navigation/AppNavHost.kt`.
+Flujo tras iniciar sesión: **Permisos (ubicación y notificaciones) → pantalla principal del perfil**. El cambio de contraseña está disponible desde el menú de cuenta.
 
 ## Estructura
 
@@ -64,8 +56,8 @@ app/src/main/java/com/example/access_tracker/
 ├── components/    Componentes de UI reutilizables
 ├── data/          API, sesión (DataStore), cola offline y sincronización
 │   └── local/         Room: tabla, DAO y base de datos
-├── model/         Modelos de datos (de ejemplo)
-├── navigation/    NavHost, rutas e índice de pantallas
+├── model/         Modelos de datos (DTOs de la API)
+├── navigation/    NavHost y rutas
 ├── screens/
 │   ├── comunes/       Login, contraseña, permisos, errores
 │   ├── empleada/      Checar, asistencias, horario, avisos
